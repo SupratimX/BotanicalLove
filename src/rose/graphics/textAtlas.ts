@@ -52,7 +52,11 @@ export async function createLanguageTextAtlas(
   await ensureFontsLoaded(LANGUAGES);
 
   const maxTex = renderer.capabilities.maxTextureSize || 4096;
-  const atlasSize = Math.min(4096, maxTex);
+  const isMobile =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(pointer: coarse)').matches &&
+    Math.min(window.innerWidth, window.innerHeight) < 900;
+  const atlasSize = Math.min(isMobile ? 2048 : 4096, maxTex);
   const scale = atlasSize / 4096;
 
   const canvas = document.createElement('canvas');

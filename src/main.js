@@ -123,8 +123,10 @@ async function init() {
   scene.background = new THREE.Color("#030305");
   const camera = new THREE.PerspectiveCamera(42, W / H, 0.02, 80);
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: RENDER_MODE, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const isMobile = window.matchMedia("(pointer: coarse)").matches && Math.min(W, H) < 900;
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, preserveDrawingBuffer: RENDER_MODE, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
   renderer.setSize(W, H, false);
   renderer.setClearColor(new THREE.Color("#030305"), 1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -190,7 +192,10 @@ async function init() {
   let lastT = null;
 
   const setFov = (fov) => { if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); } };
-  const fovAt = (t) => 30 + 12 * smooth(6.0, 9.0, t) - 8 * smooth(SPOT_END, SPOT_END + 2.5, t) + (FULL ? 4 : 0);
+  const fovAt = (t) => {
+    const portraitBoost = W < H * 0.85 ? 9 : 0;
+    return 30 + 12 * smooth(6.0, 9.0, t) - 8 * smooth(SPOT_END, SPOT_END + 2.5, t) + (FULL ? 4 : 0) + portraitBoost;
+  };
   const roseRotAt = (t) => (t >= 16.5 ? (t - 16.5) * 0.068 : Math.sin(t * 0.25) * 0.03);
 
   function setUniforms(t, snap) {
@@ -439,7 +444,11 @@ async function init() {
   ui.skip.addEventListener("click", enterExplore);
   ui.replay.addEventListener("click", replay);
   ui.overview.addEventListener("click", overview);
-  ui.fs.addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));
+  if (!document.documentElement.requestFullscreen) {
+    ui.fs.style.display = "none";
+  } else {
+    ui.fs.addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {})));
+  }
   window.addEventListener("keydown", (e) => {
     if (e.target === ui.q) return;
     if (e.code === "Space") { e.preventDefault(); replay(); }

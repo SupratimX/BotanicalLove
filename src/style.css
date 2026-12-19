@@ -1,5 +1,12 @@
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 100%; height: 100%; background: #040306; overflow: hidden; }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  background: #040306;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 
 :root {
   --rose: #f43f5e;
@@ -15,10 +22,11 @@ html, body { width: 100%; height: 100%; background: #040306; overflow: hidden; }
   position: fixed;
   inset: 0;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   color: var(--ink);
   font-family: "Space Grotesk", system-ui, sans-serif;
   background: #040306;
+  touch-action: none;
 }
 
 .viewport {
@@ -27,6 +35,7 @@ html, body { width: 100%; height: 100%; background: #040306; overflow: hidden; }
   height: 100%;
   overflow: hidden;
   background: radial-gradient(circle at 50% 45%, #120810 0%, #040306 72%);
+  touch-action: none;
 }
 
 #gl {
@@ -35,6 +44,7 @@ html, body { width: 100%; height: 100%; background: #040306; overflow: hidden; }
   width: 100% !important;
   height: 100% !important;
   display: block;
+  touch-action: none;
 }
 
 .ambient-vignette {
@@ -350,8 +360,49 @@ body.exploring .explore {
 }
 
 @media (max-width: 720px) {
-  .controls { top: auto; bottom: 82px; right: 14px; }
-  .gallery-header { top: 14px; left: 16px; }
-  .explore { top: 76px; left: 16px; }
-  .spot { left: 16px; bottom: 86px; }
+  .gallery-header {
+    top: calc(12px + env(safe-area-inset-top));
+    left: 14px;
+  }
+  .gallery-title h1 { font-size: 21px; }
+  .gallery-meta { font-size: 11px; gap: 6px; }
+  .controls {
+    top: calc(12px + env(safe-area-inset-top));
+    right: 14px;
+    gap: 6px;
+  }
+  .controls button {
+    padding: 7px 11px;
+    font-size: 11px;
+  }
+  .explore {
+    top: calc(74px + env(safe-area-inset-top));
+    left: 14px;
+    width: calc(100% - 28px);
+  }
+  .spot {
+    left: 14px;
+    right: 14px;
+    max-width: none;
+    bottom: calc(82px + env(safe-area-inset-bottom));
+    padding: 12px 16px;
+  }
+  .spot-lang { font-size: 22px; }
+  .quote {
+    bottom: calc(86px + env(safe-area-inset-bottom));
+    padding: 0 18px;
+    font-size: 19px;
+  }
+  .flower-dock {
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    max-width: calc(100% - 20px);
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (pointer: coarse) {
+  .controls button,
+  .flower-dock button {
+    min-height: 40px;
+  }
 }
