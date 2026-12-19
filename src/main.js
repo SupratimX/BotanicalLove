@@ -14,6 +14,8 @@ import { createLanguageTextAtlas } from "./rose/graphics/textAtlas";
 import { PART_PETAL } from "./rose/graphics/roseGeometry";
 import { buildFlowerGeometryBuffers, FLOWER_LIST } from "./rose/graphics/flowerBuilders";
 import { createRoseMaterial } from "./rose/graphics/roseShaders";
+import { createGrassField } from "./rose/graphics/grassField";
+import { createSunSystem } from "./rose/graphics/sunSystem";
 import { evaluateTimeline, sampleCameraCurve } from "./rose/graphics/timeline";
 import { updateUI, buildLog } from "./ui.js";
 
@@ -141,8 +143,15 @@ async function init() {
   const roseGroup = new THREE.Group();
   scene.add(roseGroup);
 
+  const grassField = createGrassField(isMobile);
+  scene.add(grassField.group);
+
+  const sunSystem = createSunSystem();
+  scene.add(sunSystem.group);
+
   const atlas = await createLanguageTextAtlas(renderer);
   let currentFlower = "rose";
+  let currentAccent = FLOWER_LIST[0].accent;
   let data = buildFlowerGeometryBuffers(atlas.entries, currentFlower);
   const plane = new THREE.PlaneGeometry(1, 1);
   const mkGeom = (buf) => {
@@ -182,13 +191,16 @@ async function init() {
   const quoteEl = document.getElementById("quote");
   if (flowerDock) {
     flowerDock.innerHTML = FLOWER_LIST.map(
-      (f) => `<button type="button" data-flower="${f.id}" class="${f.id === currentFlower ? "active" : ""}">${f.name}</button>`
+      (f, idx) => `<button type="button" data-flower="${f.id}" class="${f.id === currentFlower ? "active" : ""}" style="--btn-accent:${f.accent}"><span class="dock-num">${String(idx + 1).padStart(2, "0")}</span><span class="dock-name">${f.name}</span></button>`
     ).join("");
   }
 
   const desiredPos = new THREE.Vector3(), desiredTarget = new THREE.Vector3();
   const lookAt = new THREE.Vector3();
   const wp = new THREE.Vector3(), wn = new THREE.Vector3();
+  const DEFAULT_KEY_DIR = new THREE.Vector3(0.45, 0.82, 0.55).normalize();
+  const tmpLocalSun = new THREE.Vector3();
+  const tmpKeyDir = new THREE.Vector3();
   let lastT = null;
 
   const setFov = (fov) => { if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); } };
@@ -200,11 +212,35 @@ async function init() {
 
   function setUniforms(t, snap) {
     const u = material.uniforms;
+    const isSun = currentFlower === "sunflower";
+    sunSystem.update(t, isSun, camera);
+
     u.uTime.value = t;
     u.uGatherProgress.value = snap.gatherProgress;
     u.uStemProgress.value = snap.stemProgress;
     u.uBloomProgress.value = snap.bloomProgress;
     u.uMacroDim.value = snap.macroDim;
+
+    const targetWarmth = isSun ? 1.0 : 0.0;
+    u.uSunWarmth.value += (targetWarmth - u.uSunWarmth.value) * 0.08;
+
+    if (isSun) {
+      tmpLocalSun.copy(sunSystem.sunPos);
+      roseGroup.worldToLocal(tmpLocalSun);
+      const tiltX = THREE.MathUtils.clamp(tmpLocalSun.x / 13.5, -0.34, 0.34) * snap.bloomProgress;
+      const tiltY = THREE.MathUtils.clamp(tmpLocalSun.z / 24.0, -0.16, 0.14) * snap.bloomProgress;
+      u.uSunTilt.value.x += (tiltX - u.uSunTilt.value.x) * 0.08;
+      u.uSunTilt.value.y += (tiltY - u.uSunTilt.value.y) * 0.08;
+
+      tmpKeyDir.copy(DEFAULT_KEY_DIR).lerp(sunSystem.sunDir, 0.78).normalize();
+      u.uKeyDir.value.lerp(tmpKeyDir, 0.12).normalize();
+    } else {
+      u.uSunTilt.value.x *= 0.9;
+      u.uSunTilt.value.y *= 0.9;
+      u.uKeyDir.value.lerp(DEFAULT_KEY_DIR, 0.1).normalize();
+    }
+
+    grassField.update(t, currentAccent, sunSystem.sunDir, isSun ? 1.0 : 0.0);
   }
 
   // ---- the scripted reel (also used frame by frame for the MP4 export)
@@ -253,6 +289,7 @@ async function init() {
     lastT = t;
     setFov(fovAt(t));
     camera.lookAt(lookAt);
+    if (sunSystem.group.visible) sunSystem.group.quaternion.copy(camera.quaternion);
 
     composer.render();
     updateUI(t, snap, DURATION, { spot: spotInfo, quote: smooth(SPOT_END + 1.0, SPOT_END + 2.4, t) });
@@ -404,6 +441,7 @@ async function init() {
     if (flowerId === currentFlower) return;
     currentFlower = flowerId;
     const meta = FLOWER_LIST.find((f) => f.id === flowerId) || FLOWER_LIST[0];
+    currentAccent = meta.accent;
     document.documentElement.style.setProperty("--rose", meta.accent);
     if (quoteEl) quoteEl.innerHTML = meta.quote;
     if (flowerDock) {
@@ -488,6 +526,7 @@ async function init() {
       if (focus) focus.mesh.material.opacity = Math.min(1, focus.mesh.material.opacity + dt * 2.5);
       quoteFade = Math.max(0, quoteFade - dt * 0.8);
       setFov(fovAt(DURATION));
+      if (sunSystem.group.visible) sunSystem.group.quaternion.copy(camera.quaternion);
       composer.render();
       updateUI(DURATION, settledSnap, DURATION, {
         spot: focus ? { ...focus.lang, alpha: focus.mesh.material.opacity } : null,

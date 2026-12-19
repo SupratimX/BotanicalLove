@@ -11,9 +11,13 @@ export function updateUI(t, snap, duration, extra) {
   const progressEl = $("progress");
   const quoteEl = $("quote");
   const spotEl = $("spot");
+  const phaseEl = $("phaseLabel");
 
   if (sentEl) sentEl.textContent = snap.sentenceCount.toLocaleString("en-US");
   if (langsEl) langsEl.textContent = String(snap.languageCount);
+  if (phaseEl && snap.activePhase) {
+    phaseEl.textContent = t >= duration ? "EXPLORE" : snap.activePhase.toUpperCase();
+  }
 
   const s = Math.floor(Math.min(t, duration));
   if (timerEl) timerEl.textContent = `00:${String(s).padStart(2, "0")}`;

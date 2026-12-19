@@ -15,12 +15,17 @@
     <section class="viewport" id="viewport">
       <canvas id="gl"></canvas>
       <div class="ambient-vignette" aria-hidden="true"></div>
+      <div class="herbarium-frame" aria-hidden="true"></div>
 
       <!-- Top-left brand & live counters -->
       <header class="gallery-header">
         <div class="gallery-title">
-          <span class="title-dot" aria-hidden="true"></span>
+          <svg class="title-emblem" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M12 2C13.6 7.2 16.8 10.4 22 12C16.8 13.6 13.6 16.8 12 22C10.4 16.8 7.2 13.6 2 12C7.2 10.4 10.4 7.2 12 2Z" fill="currentColor" />
+            <circle cx="12" cy="12" r="2.2" fill="#040306" />
+          </svg>
           <h1>Botanical Love</h1>
+          <span class="phase-pill" id="phaseLabel">BUD</span>
         </div>
         <div class="gallery-meta">
           <span><strong id="sent">0</strong> phrases</span>

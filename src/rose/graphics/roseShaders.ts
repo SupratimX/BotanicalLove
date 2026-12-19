@@ -15,6 +15,7 @@ export const ROSE_VERTEX_SHADER = /* glsl */ `
   uniform float uGatherProgress;
   uniform float uStemProgress;
   uniform float uBloomProgress;
+  uniform vec2 uSunTilt;
 
   varying vec2 vUv;
   varying vec2 vUvFlip;
@@ -26,6 +27,8 @@ export const ROSE_VERTEX_SHADER = /* glsl */ `
   varying float vLayerIndex;
   varying float vPartType;
   varying float vGatherFactor;
+  varying float vBloomT;
+  varying float vSeed;
 
   float quintic(float t) {
     t = clamp(t, 0.0, 1.0);
@@ -75,6 +78,7 @@ export const ROSE_VERTEX_SHADER = /* glsl */ `
     vBudColor = aBudColor;
     vLayerIndex = aLayerIndex;
     vPartType = aPartType;
+    vSeed = aSeed;
 
     bool isPetal = aPartType < 0.5;
     bool isSepal = abs(aPartType - 1.0) < 0.2;
@@ -99,6 +103,7 @@ export const ROSE_VERTEX_SHADER = /* glsl */ `
     }
 
     vGatherFactor = gatherT;
+    vBloomT = bloomT;
 
     vec3 targetPos = mix(aBudPos, aBloomPos, bloomT);
     vec4 targetQuat = slerpQuat(aBudRot, aBloomRot, bloomT);
@@ -129,16 +134,52 @@ export const ROSE_VERTEX_SHADER = /* glsl */ `
     vec4 quat = slerpQuat(scatterQuat, targetQuat, smoothstep(0.18, 0.95, gatherT));
 
     float liveAmp = smoothstep(0.4, 1.0, gatherT);
+
+    // Heliotropism: upper stem and flower head bend organically toward the sun
+    float helioLen = length(uSunTilt);
+    if (helioLen > 0.0005) {
+      float bendW = smoothstep(-2.8, 0.15, pos.y) * liveAmp;
+      float rx = uSunTilt.y * bendW;
+      float rz = -uSunTilt.x * bendW;
+      vec4 qx = vec4(sin(rx * 0.5), 0.0, 0.0, cos(rx * 0.5));
+      vec4 qz = vec4(0.0, 0.0, sin(rz * 0.5), cos(rz * 0.5));
+      // Compose qz * qx
+      vec4 qHelio = vec4(
+        qz.w * qx.x + qz.x * qx.w + qz.y * qx.z - qz.z * qx.y,
+        qz.w * qx.y - qz.x * qx.z + qz.y * qx.w + qz.z * qx.x,
+        qz.w * qx.z + qz.x * qx.y - qz.y * qx.x + qz.z * qx.w,
+        qz.w * qx.w - qz.x * qx.x - qz.y * qx.y - qz.z * qx.z
+      );
+      vec3 pivot = vec3(0.0, -2.5, 0.0);
+      pos = pivot + rotateByQuat(pos - pivot, qHelio);
+      quat = vec4(
+        qHelio.w * quat.x + qHelio.x * quat.w + qHelio.y * quat.z - qHelio.z * quat.y,
+        qHelio.w * quat.y - qHelio.x * quat.z + qHelio.y * quat.w + qHelio.z * quat.x,
+        qHelio.w * quat.z + qHelio.x * quat.y - qHelio.y * quat.x + qHelio.z * quat.w,
+        qHelio.w * quat.w - qHelio.x * quat.x - qHelio.y * quat.y - qHelio.z * quat.z
+      );
+    }
+
+    // Coherent traveling wind gust across the garden
+    float windPhase = uTime * 0.88 + pos.x * 0.35 + pos.z * 0.25;
+    float gust = sin(windPhase) * 0.65 + sin(uTime * 1.55 + pos.x * 0.7 - pos.z * 0.4) * 0.35;
+    float heightFromRoot = smoothstep(-3.35, 1.2, pos.y);
+    float plantSway = gust * 0.055 * heightFromRoot * liveAmp;
+
+    pos.x += plantSway;
+    pos.z += cos(windPhase * 0.8 + 0.6) * 0.025 * heightFromRoot * liveAmp;
+
     if (isPetal) {
-      float breath = sin(uTime * 1.15 + aLayerIndex * 3.2 + aSeed * 4.0) * 0.012 * (0.25 + 0.75 * bloomT);
+      float breath = sin(uTime * 1.15 + aLayerIndex * 3.2 + aSeed * 4.0) * 0.014 * (0.25 + 0.75 * bloomT);
+      float flutter = sin(uTime * 2.4 + aSeed * 12.0 + pos.x * 1.8) * 0.011 * (0.2 + 0.8 * aLayerIndex) * bloomT;
       vec3 outDir = normalize(vec3(pos.x, 0.15, pos.z) + vec3(0.0001));
-      pos += outDir * breath * liveAmp;
-      pos.y += cos(uTime * 0.9 + aSeed * 6.28) * 0.007 * liveAmp;
+      pos += outDir * (breath + flutter) * liveAmp;
+      pos.y += cos(uTime * 0.9 + aSeed * 6.28) * 0.008 * liveAmp;
     } else {
-      float stemSway = sin(uTime * 0.75 + pos.y * 0.4) * 0.015 * smoothstep(-0.2, -3.2, pos.y);
+      float stemSway = sin(uTime * 0.95 + pos.y * 0.5) * 0.014 * smoothstep(-0.2, -3.2, pos.y);
       pos.x += stemSway * liveAmp;
       if (isLeaf) {
-        pos.y += sin(uTime * 1.05 + aSeed * 5.0) * 0.012 * liveAmp;
+        pos.y += (sin(uTime * 1.35 + aSeed * 5.0) * 0.018 + gust * 0.02) * liveAmp;
       }
     }
 
@@ -172,6 +213,8 @@ export const ROSE_FRAGMENT_SHADER = /* glsl */ `
   uniform float uBloomProgress;
   uniform float uMacroDim;
   uniform float uTime;
+  uniform vec3 uKeyDir;
+  uniform float uSunWarmth;
 
   varying vec2 vUv;
   varying vec2 vUvFlip;
@@ -183,6 +226,8 @@ export const ROSE_FRAGMENT_SHADER = /* glsl */ `
   varying float vLayerIndex;
   varying float vPartType;
   varying float vGatherFactor;
+  varying float vBloomT;
+  varying float vSeed;
 
   void main() {
     // Un-mirror backfaces so underside petals & stems always read left-to-right
@@ -191,8 +236,21 @@ export const ROSE_FRAGMENT_SHADER = /* glsl */ `
     if (mask < 0.22 || vAlpha < 0.02) discard;
 
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
-    float ndotv = abs(dot(normalize(vWorldNormal), viewDir));
-    float fresnel = pow(1.0 - ndotv, 1.85);
+    vec3 N = normalize(vWorldNormal);
+    if (!gl_FrontFacing) N = -N;
+    float ndotv = clamp(dot(N, viewDir), 0.0, 1.0);
+    float fresnel = pow(1.0 - ndotv, 2.2);
+
+    // Botanical key light (dynamic sun or studio moon) + cool-indigo rim light
+    vec3 keyDir = normalize(uKeyDir);
+    vec3 rimDir = normalize(vec3(-0.6, 0.42, -0.75));
+    float wrapDiff = clamp(dot(N, keyDir) * 0.5 + 0.5, 0.0, 1.0);
+    float rimDiff = clamp(dot(N, rimDir) * 0.5 + 0.5, 0.0, 1.0);
+
+    // Subsurface scattering when light passes through thin petals or leaves
+    float sss = pow(clamp(dot(viewDir, -keyDir + N * 0.45), 0.0, 1.0), 2.4);
+    vec3 halfVec = normalize(keyDir + viewDir);
+    float spec = pow(max(dot(N, halfVec), 0.0), 24.0);
 
     bool isPetal = vPartType < 0.5;
     vec3 baseCol = vColor;
@@ -201,12 +259,23 @@ export const ROSE_FRAGMENT_SHADER = /* glsl */ `
       float matureBlend = smoothstep(0.08, 0.72, uBloomProgress);
       baseCol = mix(vBudColor, vColor, matureBlend);
 
-      // Preserve rich glowing crimson spiral heart -> luminous blush on outer petals
-      float coreDepth = mix(0.92, 1.06, smoothstep(0.0, 0.88, vLayerIndex));
-      baseCol *= coreDepth;
-      baseCol += vec3(0.16, 0.09, 0.12) * fresnel * (0.4 + 0.6 * vLayerIndex);
+      // Deep cup ambient occlusion in the inner spiral -> luminous outer petals
+      float coreAO = mix(0.70, 1.08, smoothstep(0.0, 0.88, vLayerIndex));
+      float lightShade = mix(0.74, 1.18 + uSunWarmth * 0.10, wrapDiff);
+      vec3 sssTint = baseCol * vec3(1.28, 1.06, 1.12) + mix(vec3(0.12, 0.04, 0.06), vec3(0.18, 0.12, 0.02), uSunWarmth);
+      vec3 velvetSheen = mix(baseCol, mix(vec3(1.0, 0.92, 0.95), vec3(1.0, 0.94, 0.75), uSunWarmth), 0.42) * fresnel * (0.28 + 0.48 * vLayerIndex);
+
+      baseCol = baseCol * coreAO * lightShade
+        + sssTint * sss * (0.22 + 0.34 * vLayerIndex + uSunWarmth * 0.18)
+        + velvetSheen
+        + mix(vec3(0.95, 0.92, 0.98), vec3(1.0, 0.92, 0.72), uSunWarmth) * spec * 0.16
+        + vec3(0.08, 0.10, 0.16) * rimDiff * fresnel * 0.35;
     } else {
-      baseCol = baseCol * 1.38 + vec3(0.08, 0.24, 0.17) * fresnel;
+      // Waxy botanical stem, sepal & leaf shading with green subsurface glow
+      float lightShade = mix(0.85, 1.48, wrapDiff);
+      vec3 leafSSS = vec3(0.18, 0.52, 0.30) * sss * 0.38;
+      vec3 waxySpec = vec3(0.72, 0.95, 0.82) * spec * 0.22;
+      baseCol = baseCol * lightShade + leafSSS + waxySpec + vec3(0.08, 0.24, 0.17) * fresnel;
     }
 
     // Distance-based macro separation without blowing out foreground text
@@ -235,6 +304,9 @@ export function createRoseMaterial(atlasTexture: THREE.Texture): THREE.ShaderMat
       uStemProgress: { value: 0 },
       uBloomProgress: { value: 0 },
       uMacroDim: { value: 0 },
+      uSunTilt: { value: new THREE.Vector2(0, 0) },
+      uKeyDir: { value: new THREE.Vector3(0.45, 0.82, 0.55).normalize() },
+      uSunWarmth: { value: 0 },
     },
     vertexShader: ROSE_VERTEX_SHADER,
     fragmentShader: ROSE_FRAGMENT_SHADER,
