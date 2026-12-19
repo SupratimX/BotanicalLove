@@ -1,0 +1,19 @@
+{
+  "name": "botanical-love-3d",
+  "private": true,
+  "version": "1.0.0",
+  "description": "A 3D multilingual flower gallery made of 22,186 \"I love you\" phrases in 117 languages.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@fontsource/space-grotesk": "^5.0.0",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

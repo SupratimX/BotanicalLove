@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Botanical Love — 3D Multilingual Bloom</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Noto+Sans+Arabic:wght@400;500&family=Noto+Sans+Armenian:wght@400;500&family=Noto+Sans+Bengali:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500&family=Noto+Sans+Ethiopic:wght@400;500&family=Noto+Sans+Georgian:wght@400;500&family=Noto+Sans+Gujarati:wght@400;500&family=Noto+Sans+Gurmukhi:wght@400;500&family=Noto+Sans+Hebrew:wght@400;500&family=Noto+Sans+JP:wght@400;500&family=Noto+Sans+KR:wght@400;500&family=Noto+Sans+Kannada:wght@400;500&family=Noto+Sans+Khmer:wght@400;500&family=Noto+Sans+Lao:wght@400;500&family=Noto+Sans+Malayalam:wght@400;500&family=Noto+Sans+Myanmar:wght@400;500&family=Noto+Sans+Oriya:wght@400;500&family=Noto+Sans+SC:wght@400;500&family=Noto+Sans+Sinhala:wght@400;500&family=Noto+Sans+TC:wght@400;500&family=Noto+Sans+Tamil:wght@400;500&family=Noto+Sans+Telugu:wght@400;500&family=Noto+Sans+Thai:wght@400;500&family=Noto+Sans:wght@400;500&family=Noto+Serif:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+</head>
+<body class="full">
+  <div id="stage">
+    <section class="viewport" id="viewport">
+      <canvas id="gl"></canvas>
+      <div class="ambient-vignette" aria-hidden="true"></div>
+
+      <!-- Top-left brand & live counters -->
+      <header class="gallery-header">
+        <div class="gallery-title">
+          <span class="title-dot" aria-hidden="true"></span>
+          <h1>Botanical Love</h1>
+        </div>
+        <div class="gallery-meta">
+          <span><strong id="sent">0</strong> phrases</span>
+          <span class="sep">·</span>
+          <span><strong id="langs">0</strong> languages</span>
+          <span class="sep">·</span>
+          <span id="timer">00:00</span>
+        </div>
+      </header>
+
+      <!-- Top-right action controls -->
+      <div class="controls" id="controls">
+        <button id="skip" type="button">Skip intro</button>
+        <button id="overview" type="button">Reset view</button>
+        <button id="replay" type="button">Replay</button>
+        <button id="fs" type="button" title="Fullscreen (F)">Fullscreen</button>
+      </div>
+
+      <!-- Language search bar (active in explore mode) -->
+      <div class="explore" id="explore">
+        <div class="search">
+          <span class="ico" aria-hidden="true">⌕</span>
+          <input id="q" placeholder="Find a language (e.g. Tamil, 사랑해, French)…" autocomplete="off" spellcheck="false" />
+          <div class="results" id="results"></div>
+        </div>
+        <div class="hint">Drag to orbit · Scroll to zoom · Esc to reset</div>
+      </div>
+
+      <!-- Spoken language spotlight card -->
+      <aside class="spot" id="spot" aria-live="polite">
+        <div class="spot-k">Spoken in</div>
+        <div class="spot-lang" id="spotLang"></div>
+        <div class="spot-native" id="spotNative"></div>
+      </aside>
+
+      <!-- Poetic subtitle -->
+      <div class="quote" id="quote">One bloom sculpted from every tongue on earth.</div>
+
+      <!-- Bottom flower switcher dock -->
+      <nav class="flower-dock" id="flowerDock" aria-label="Choose a 3D flower"></nav>
+
+      <!-- Subtle bottom progress hairline -->
+      <div class="track" aria-hidden="true"><div class="fill" id="progress"></div></div>
+    </section>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
